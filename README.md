@@ -1,36 +1,267 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Career Radar
 
-## Getting Started
+### 직무명이 비슷해도 실제 일은 다릅니다.
 
-First, run the development server:
+**Career Radar**는 형식이 제각각인 채용공고를 같은 기준으로 정리해, **실제 업무와 지원 조건의 차이**를 한눈에 비교하도록 돕는 AI 기반 채용공고 분석 서비스입니다.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **누구를 위한 서비스인가요?** 인턴·신입 지원을 준비하는 대학생과 취업준비생
+- **어떤 문제를 해결하나요?** 비슷한 직무명 뒤에 숨은 실제 업무, 필수·우대 조건, 근무형태, 모집기간을 공고마다 따로 찾아 읽어야 하는 수고
+- **무엇이 다른가요?** 더 많은 공고를 보여 주는 대신, 공고를 **공통 구조로 정리하고 최대 3개를 나란히 비교**합니다. 공고에 적힌 사실과 AI 해석을 구분해 보여 주고, 관심 공고와 비교 결과를 저장해 계속 관리할 수 있습니다.
+
+| 서비스 체험 | **https://storied-pudding-116885.netlify.app** |
+|---|---|
+| GitHub | https://github.com/BaeBae1874/career-radar |
+| 프로젝트 | 2026 천안형 글로벌 인재육성사업 CHEONAN AX 개인 프로젝트 |
+
+> **현재 데이터 안내:** 공고 검색 결과는 시연용 샘플 공고 15개이며 화면에 `샘플 데이터`로 표시됩니다. 사람인 Open API 사용을 신청했으나 개발 기간 내 승인을 받지 못해, 현재 실제 채용공고 자동 수집은 제공하지 않습니다. 대신 관심 있는 실제 공고를 직접 입력하여 분석·비교할 수 있습니다.
+
+---
+
+## 목차
+
+1. [기획 배경](#1-기획-배경)
+2. [핵심 해결 방식](#2-핵심-해결-방식)
+3. [주요 기능](#3-주요-기능)
+4. [서비스 차별점](#4-서비스-차별점)
+5. [시스템 구조 및 기술 스택](#5-시스템-구조-및-기술-스택)
+6. [개발 과정 및 문제 해결](#6-개발-과정-및-문제-해결)
+7. [서비스 체험 방법](#7-서비스-체험-방법)
+8. [품질 검증](#8-품질-검증)
+9. [구현 범위 및 향후 확장](#9-구현-범위-및-향후-확장)
+10. [로컬 실행 방법](#10-로컬-실행-방법)
+
+---
+
+## 1. 기획 배경
+
+같은 직무명이라도 기업마다 실제 담당 업무, 요구 역량, 지원 조건이 다릅니다. 취업을 준비하는 학생들은 다음과 같은 어려움을 겪습니다.
+
+- 직무명만으로는 실제로 어떤 일을 하는지 알기 어렵습니다.
+- 공고마다 작성 형식과 표현이 달라 비교에 시간이 걸립니다.
+- 필수·우대 조건, 근무형태, 모집기간을 공고마다 따로 확인해야 합니다.
+- 관심 공고 여러 개를 체계적으로 비교하고 관리하기 어렵습니다.
+
+Career Radar의 목표는 더 많은 공고를 보여 주는 것이 아니라, **사용자가 자신에게 맞는 공고를 스스로 판단할 수 있도록 돕는 것**입니다.
+
+---
+
+## 2. 핵심 해결 방식
+
+서로 다른 형식의 공고를 하나의 **공통 데이터 구조**로 정리하고, 모든 화면이 이 구조를 공유하도록 설계했습니다.
+
+```
+공고 탐색 및 입력 → 데이터 구조화 → 공고 분석 → 공고 비교 → 관심 공고 및 비교 결과 저장
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| 비교 기준 | 공고 데이터 필드 |
+|---|---|
+| 실제 담당 업무 | `tasks` |
+| 필수조건 / 우대조건 | `required` / `preferred` |
+| 요구 역량 및 직무 키워드 | `keywords` |
+| 고용형태 / 경력 조건 | `employmentType` / `career` |
+| 근무지역 | `location` |
+| 모집기간 및 D-Day | `applicationStartDate`, `applicationEndDate`, `closeType` |
+| 근무기간 (공고에 명시된 경우) | `workPeriod` |
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+샘플 공고와 사용자가 직접 추가한 공고가 같은 구조를 쓰기 때문에, 데이터 출처와 관계없이 검색·분석·비교·저장을 똑같이 할 수 있습니다. 공고에 없는 정보는 추측해서 채우지 않고 비워 둡니다.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 3. 주요 기능
 
-To learn more about Next.js, take a look at the following resources:
+### 01. 공고 찾기
+- 키워드 검색과 직무 바로가기(마케팅 · 프론트엔드 · 데이터 분석 · 서비스·사업 기획 · UX/UI·디자인)로 공고를 탐색합니다.
+- 근무형태(인턴 · 정규직 · 계약직)로 필터링하고, 공고 카드에서 주요 업무 한 줄, 핵심 조건, 모집기간과 D-Day를 바로 확인합니다.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 02. 공고 비교
+- 최대 3개 공고의 근무형태, 경력, 지역, 모집기간, 근무기간, 키워드, 주요 업무, 자격요건, 우대사항을 **한 표에서 나란히** 비교합니다.
+- 공고 간 값이 다른 항목은 AI 없이 공고 데이터만으로 계산해 표시합니다.
+- **Career Radar 비교 요약(AI)** 은 공고별 업무 방향, 의미 있는 공통점, 지원 전 확인할 조건 차이를 짧게 정리합니다. 필수와 우대 조건을 섞지 않고, 합격 가능성이나 적합성은 판단하지 않도록 프롬프트와 서버 검증으로 제한했습니다.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 03. 공고 내용 분석
+- 검색 결과의 공고를 선택하거나 공고 원문을 붙여넣어 분석합니다.
+- **공고에서 확인된 정보**(주요 업무, 필수·우대 조건)와 **AI 해석**(30초 직무 설명과 근거, 필요한 역량, 비슷한 직무와의 차이, 공고에서 불분명한 점)을 구분해 표시합니다.
 
-## Deploy on Vercel
+### 04. 실제 공고 직접 추가
+- 외부 채용 플랫폼의 공고를 붙여넣으면 AI가 비교 가능한 구조로 정리합니다. 저장 전에 결과를 미리 보고 수정할 수 있습니다.
+- 추가한 공고는 샘플 공고와 똑같이 분석·비교에 사용할 수 있습니다.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 05. 로그인 및 저장
+- 이메일 회원가입·로그인 후 **저장함**에서 관심 공고, 저장한 비교, 내가 추가한 공고를 관리합니다.
+- 비로그인 상태에서 저장을 누르면 로그인 후 보던 화면으로 돌아옵니다.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> AI 응답이 실패해도 공고 정보와 비교 표는 그대로 보이며, `다시 시도하기`로 AI 결과만 다시 요청할 수 있습니다.
+
+---
+
+## 4. 서비스 차별점
+
+| 구분 | 일반적인 공고 탐색 | Career Radar |
+|---|---|---|
+| 주요 목적 | 채용공고 탐색 | 공고 이해 및 지원 판단 |
+| 공고 형식 | 기업마다 다른 형식 | 공통 기준으로 구조화 |
+| 공고 비교 | 여러 페이지를 따로 확인 | 최대 3개를 한 표에서 비교 |
+| 정보 해석 | 사용자가 직접 파악 | 공고 사실 정리 + AI 분석·비교 요약 (구분 표시) |
+| 외부 공고 | 별도로 관리 | 붙여넣어 구조화한 뒤 분석·비교 |
+| 관심 정보 관리 | 개별 공고 북마크 | 관심 공고 · 비교 조합 · 추가한 공고 저장 |
+
+범용 AI 챗봇으로도 공고를 분석할 수 있지만, Career Radar는 매번 프롬프트를 쓰지 않아도 **정해진 기준**으로 분석·비교하고, 사실과 해석을 **구분**해 보여 주며, 관심 공고와 비교 결과를 **계속 저장하고 관리**할 수 있습니다. AI는 목적이 아니라 의사결정을 돕는 수단이므로, AI가 실패해도 핵심 기능은 계속 동작하도록 설계했습니다.
+
+---
+
+## 5. 시스템 구조 및 기술 스택
+
+```mermaid
+flowchart LR
+    subgraph Input["공고 데이터"]
+        S["샘플 공고"]
+        U["사용자 직접 입력<br/>(공고 원문)"]
+    end
+
+    subgraph App["Next.js App Router · Netlify 배포"]
+        UI["화면<br/>공고 찾기 · 분석 · 비교 · 저장함"]
+        API["API Routes"]
+        N["공통 공고 데이터 구조"]
+    end
+
+    OR["OpenRouter<br/>GPT-4.1 Mini"]
+    SB[("Supabase<br/>Auth + PostgreSQL (RLS)")]
+
+    S --> N
+    U -->|AI 구조화| N
+    UI <--> API
+    API --> N
+    API -->|분석 · 비교 요약 · 구조화| OR
+    API -->|인증 확인 · 저장| SB
+    UI -->|로그인 세션| SB
+```
+
+| 구성 요소 | 역할 |
+|---|---|
+| `/api/jobs` | 공고 검색 (공통 구조로 반환) |
+| `/api/analyze-job` · `/api/compare-jobs` · `/api/custom-jobs/structure` | AI 분석 · 비교 요약 · 직접 입력 공고 구조화 |
+| `/api/saved-jobs` · `/api/saved-comparisons` · `/api/custom-jobs` | 로그인 사용자의 저장 데이터 관리 |
+| `src/lib/openrouter.js` | AI 호출 공통 로직 (모델 목록, timeout, 조건부 재시도, 오류 분류, 키·입력 없는 로그) |
+| `supabase/migrations` | 저장 테이블 3개와 사용자별 접근 정책(RLS) |
+
+**보안:** OpenRouter 키는 서버에서만 사용합니다. 저장 API는 서버에서 로그인을 다시 확인하고 허용된 출처의 요청만 처리하며, DB는 Row Level Security로 본인 데이터만 접근할 수 있습니다.
+
+| 영역 | 기술 |
+|---|---|
+| Frontend / Backend | Next.js 16 (App Router, Route Handlers), React 19 |
+| Database / Authentication | Supabase (PostgreSQL, Auth, RLS) |
+| AI | OpenRouter · GPT-4.1 Mini (`OPENROUTER_MODELS` 환경변수로 지정) |
+| Deployment | Netlify |
+| Quality / Version Control | ESLint, Node.js test runner / Git, GitHub |
+
+---
+
+## 6. 개발 과정 및 문제 해결
+
+### 문제 1. 실제 채용공고 API 연동 제약
+
+**상황:** 사람인 Open API로 실제 공고를 자동 수집할 계획이었으나, 개발 기간 내 API 사용 승인을 받지 못했습니다.
+
+**해결:** 데이터 수집과 핵심 기능을 분리했습니다.
+- 공통 공고 구조를 먼저 정의하고, 모든 화면이 이 구조만 사용하도록 설계했습니다.
+- 샘플 공고로 검색·비교를 구현하고, **실제 공고를 직접 붙여넣어 구조화**하는 기능을 추가했습니다.
+- 향후 API 승인 시 기존 분석·비교 기능을 유지하면서 실제 공고 데이터 연동으로 확장할 수 있도록 변환 mapper(`src/lib/saraminMapper.js`)와 테스트를 구현했습니다.
+
+**결과:** API 승인 여부와 관계없이 실제 공고로 분석과 비교라는 핵심 기능을 사용할 수 있습니다.
+
+### 문제 2. 무료 AI 모델의 응답 지연
+
+**상황:** 초기에 사용한 OpenRouter 무료 모델은 응답시간 편차가 컸습니다. 서버 로그로 확인한 결과 키나 요청 형식 문제가 아니었습니다. 같은 3개 공고 비교가 약 29초에 성공하기도 하고 45초 이상 걸려 timeout되기도 했으며, 재시도까지 합쳐 최대 85초가 걸려 배포 환경의 함수 실행 시간 제한을 넘었습니다.
+
+**해결:**
+- **원인 진단:** HTTP status, 실제 응답 모델, 시도별 소요 시간을 키·사용자 입력 없이 기록하는 로그로 원인을 분리했습니다.
+- **재시도 구조 개선:** 비교 요약은 긴 재시도를 이어 붙이지 않고 1회(최대 50초)로 제한했습니다. 다른 기능도 조건에 맞을 때만 1번 재시도합니다.
+- **입력 범위 점검:** 비교 요청에 공고 원문 전체가 아니라 구조화된 비교용 필드만 보내고 있음을 확인했습니다.
+- **모델 교체:** 코드 수정 없이 환경변수로 모델을 바꿀 수 있는 구조를 활용해 GPT-4.1 Mini로 전환했습니다.
+
+**결과 (GPT-4.1 Mini 적용 후 로컬 개발 환경에서 기능별 1회 측정):**
+
+| AI 기능 | 응답시간 | 결과 |
+|---|---:|---|
+| 개별 공고 분석 | 4.2초 | 성공 |
+| 3개 공고 비교 요약 | 5.8초 | 성공 |
+| 직접 입력 공고 구조화 | 3.9초 | 성공 |
+
+실제 응답시간은 네트워크와 모델 상태에 따라 달라질 수 있습니다.
+
+### 문제 3. 로그아웃 후 남는 저장 상태
+
+**상황:** 로그아웃 후에도 비교 화면에 이전 사용자의 `저장됨` 표시가 남고, 눌러도 반응이 없었습니다.
+
+**원인:** 관심 공고 저장 상태는 인증 상태 변화(`onAuthStateChange`)를 구독하는 공통 저장소가 관리했지만, 비교 저장 버튼만 저장 여부를 컴포넌트 내부 상태로 따로 들고 있었습니다.
+
+**해결:** 공통 저장소에 로그인 세션 번호를 두고 비교 저장 상태를 이 세션에 묶었습니다. 로그아웃하면 화면 상태가 즉시 초기화되고(DB 데이터는 유지), 재로그인하면 서버에서 실제 저장 데이터를 다시 조회합니다. 수정 전에 문제가 재현되는 것과 수정 후 로그인 → 저장 → 로그아웃 → 재로그인 흐름이 정상인 것을 브라우저 테스트로 확인했습니다.
+
+---
+
+## 7. 서비스 체험 방법
+
+1. **접속:** https://storied-pudding-116885.netlify.app
+2. **검색:** 직무 바로가기(예: `데이터 분석`)를 누르거나 키워드를 입력합니다. (검색 결과는 샘플 공고입니다)
+3. **비교:** 공고 2~3개의 `비교`를 체크하고 하단의 `공고 비교하기`를 누른 뒤, `Career Radar 비교 요약`을 받아 봅니다.
+4. **분석:** 공고의 `Career Radar 분석`으로 개별 분석을 확인합니다.
+5. **실제 공고:** 첫 화면의 `공고 내용 분석하기` 또는 `공고 직접 추가`에 관심 있는 실제 공고를 붙여넣어 봅니다.
+6. **저장:** 회원가입·로그인 후 관심 공고와 비교 결과를 저장하고, 상단 `저장함`에서 확인합니다.
+
+---
+
+## 8. 품질 검증
+
+| 항목 | 결과 |
+|---|---|
+| ESLint | 오류 없음 |
+| 단위 테스트 | 203개 통과 |
+| 프로덕션 빌드 | `next build` 성공 |
+| AI 기능 (로컬) | 공고 분석 · 3개 공고 비교 요약 · 직접 추가 구조화 모두 성공 (6장 참고) |
+| 로그인·저장 흐름 | 로그인 → 저장 → 로그아웃 → 재로그인 브라우저 테스트 통과 |
+| **배포 환경 (사용자 직접 검증)** | Netlify 배포 사이트에서 공고 분석, 3개 공고 비교, 직접 추가 AI 구조화 등 주요 기능 정상 동작 확인 |
+| 보안 | API 키와 민감한 환경변수는 저장소에서 제외 (`.env*` git ignore, `.env.example`에는 이름만) |
+
+단위 테스트는 공고 데이터 정리, 모집 일정·D-Day 계산, 외부 API 응답 변환, AI 응답 정리와 재시도·timeout 판단, 저장 데이터 검증 등 화면과 분리된 로직을 대상으로 합니다.
+
+---
+
+## 9. 구현 범위 및 향후 확장
+
+**현재 구현:** 공고 검색·필터링 · 공통 공고 구조 · 개별 공고 분석 · 최대 3개 공고 비교와 AI 요약 · 실제 공고 직접 추가 · 로그인과 저장함 · 모집기간·D-Day 표시 · 최근 본 공고 · Netlify 배포
+
+**향후 확장**
+- 사람인 Open API 승인 후 실제 채용공고 자동 검색 연동 (변환 mapper 준비 완료)
+- 다양한 채용 데이터 소스 연동과 직무별 비교 데이터 확대
+- 실제 사용자 피드백을 통한 분석·비교 품질 개선
+
+---
+
+## 10. 로컬 실행 방법
+
+Node.js 20.9 이상이 필요합니다. (개발 환경: Node.js 22)
+
+```bash
+git clone https://github.com/BaeBae1874/career-radar.git
+cd career-radar
+npm install
+cp .env.example .env.local   # 값을 채워 주세요 (커밋 금지)
+npm run dev                  # http://localhost:3000
+```
+
+| 명령어 | 설명 |
+|---|---|
+| `npm run dev` / `npm run build` / `npm run start` | 개발 서버 / 프로덕션 빌드 / 빌드 결과 실행 |
+| `npm run lint` | ESLint 검사 |
+| `node --test src/lib/*.test.mjs` | 단위 테스트 |
+
+| 환경변수 (`.env.local`) | 필수 | 설명 |
+|---|---|---|
+| `OPENROUTER_API_KEY` | AI 기능 사용 시 | OpenRouter API 키 (서버 전용) |
+| `OPENROUTER_MODELS` | 선택 | 모델 ID, 쉼표 구분 (최대 3개). 배포 환경: `openai/gpt-4.1-mini`. 비우면 코드의 무료 모델 목록 사용 |
+| `NEXT_PUBLIC_SUPABASE_URL` | 로그인·저장 사용 시 | Supabase 프로젝트 URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | 로그인·저장 사용 시 | Supabase publishable key (브라우저 공개용) |
+| `APP_ALLOWED_ORIGINS` | 선택 | 저장 API를 추가로 허용할 origin (쉼표 구분) |
+
+- Supabase 값이 없으면 로그인·저장 기능만 꺼지고 검색·비교는 동작합니다. 저장 기능을 쓰려면 `supabase/migrations`의 SQL을 적용해야 합니다.
+- 실제 키와 계정 정보는 `.env.local`에만 두고, 배포 환경(Netlify)에는 같은 이름으로 환경변수를 설정합니다.
