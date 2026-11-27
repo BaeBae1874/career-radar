@@ -5,9 +5,11 @@ import { normalizeMainDifference } from "@/lib/compareText";
 // 선택한 채용공고 2~3개의 핵심 차이를 AI로 요약하는 비교 전용 API.
 // OpenRouter 호출·재시도·로그는 src/lib/openrouter.js를 /api/analyze-job과 함께 사용한다.
 
-// 요청별 최대 대기 시간 (첫 요청, 조건부 재시도 1번). 모델 목록·fallback은 src/lib/openrouter.js (무료 모델)
-// 최악의 경우 약 30 + 4(대기) + 25 = 59초
-const MODEL_TIMEOUTS_MS = [30000, 25000];
+// 비교 요약은 3개 공고라 입력이 커서 무료 모델이 오래 걸린다. 긴 재시도를 이어 붙이면
+// Netlify 동기 함수 한도(60초)를 넘으므로, 모델 요청은 1번(최대 50초)만 하고 실패하면 바로 fallback 응답.
+// 모델 순서(nemotron 우선 → openrouter/free → gemma)·OpenRouter 안의 모델 fallback은 src/lib/openrouter.js
+const MODEL_TIMEOUTS_MS = [50000];
+const MODEL_MAX_ATTEMPTS = 1;
 
 const MIN_JOBS = 2;
 const MAX_JOBS = 3;
@@ -271,6 +273,7 @@ export async function POST(request) {
     messages,
     tag: "compare-jobs",
     timeoutsMs: MODEL_TIMEOUTS_MS,
+    maxAttempts: MODEL_MAX_ATTEMPTS,
     accept: (content) => {
       const parsed = parseModelJson(content);
       if (!parsed) return { failure: "parse_failed" };

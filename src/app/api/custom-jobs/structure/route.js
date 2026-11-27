@@ -9,7 +9,7 @@ import { hasStructuredContent, normalizeStructured, sanitizeCustomInput } from "
  */
 
 const MAX_BODY_BYTES = 20 * 1024; // 본문 15,000자 + 회사명·공고명 여유
-const TIMEOUTS_MS = [40000, 30000];
+const TIMEOUTS_MS = [45000, 40000];
 
 const FAIL_MESSAGE = "공고 내용을 정리하지 못했어요. 입력한 내용은 그대로 유지돼요. 다시 시도해 주세요.";
 

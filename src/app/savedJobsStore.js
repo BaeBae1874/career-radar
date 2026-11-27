@@ -14,10 +14,11 @@ import { MAX_STATUS_IDS, normalizeJobIds, toSavedSnapshot } from "@/lib/savedJob
  */
 
 const EMPTY = Object.freeze(new Set());
-const SERVER_STATE = Object.freeze({ auth: "unknown", saved: EMPTY, known: EMPTY, pending: EMPTY });
+const SERVER_STATE = Object.freeze({ auth: "unknown", session: 0, saved: EMPTY, known: EMPTY, pending: EMPTY });
 
 let state = {
   auth: isSupabaseConfigured() ? "unknown" : "guest", // "unknown" | "guest" | "member"
+  session: 0, // 로그인/로그아웃/사용자 변경마다 +1 → 이 값이 바뀌면 화면의 사용자별 저장 상태는 모두 무효
   saved: new Set(),
   known: new Set(), // 저장 여부를 확인한 id
   pending: new Set(), // 저장/해제 요청 중인 id
@@ -37,7 +38,7 @@ function resetFor(auth, nextUserId) {
   generation += 1;
   userId = nextUserId;
   inflight.clear();
-  setState({ auth, saved: new Set(), known: new Set(), pending: new Set() });
+  setState({ auth, session: generation, saved: new Set(), known: new Set(), pending: new Set() });
 }
 
 function listenAuth() {

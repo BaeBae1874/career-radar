@@ -5,7 +5,7 @@ import { filterSimilarRoles, filterUnclearPoints, postingTitle } from "@/lib/ana
 const MAX_POSTING_LENGTH = 15000;
 // 요청별 최대 대기 시간 (첫 요청, 조건부 재시도 1번). 분석은 응답이 길어 비교보다 여유. 모델 목록은 src/lib/openrouter.js
 // 최악의 경우 약 45 + 4(대기) + 35 = 84초
-const MODEL_TIMEOUTS_MS = [45000, 35000];
+const MODEL_TIMEOUTS_MS = [50000, 40000];
 
 const SYSTEM_PROMPT = `당신은 채용공고를 분석해 취업 준비생에게 "이 직무가 실제로 하는 일"을 설명하는 도우미입니다.
 

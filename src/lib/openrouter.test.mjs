@@ -226,6 +226,25 @@ test("timeout: 요청마다 timeout, 최대 2번 후 timeout으로 실패", asyn
   assert.equal(calls.length, 2);
 });
 
+test("maxAttempts 1: timeout이어도 재시도 없이 바로 timeout으로 실패 (비교 요약용)", async () => {
+  const hang = (init) =>
+    new Promise((_, reject) => {
+      init.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+    });
+  const { outcome, calls } = await run([hang, hang], { timeoutsMs: [20], maxAttempts: 1 });
+  assert.deepEqual(outcome, { ok: false, reason: "timeout" });
+  assert.equal(calls.length, 1);
+  assert.ok(logs.some((l) => l.includes('attempt="1/1"') && l.includes('next="stop"')));
+});
+
+test("maxAttempts 1: 형식이 틀린 응답도 재시도 없이 실패, 2를 넘겨도 최대 2번", async () => {
+  const bad = await run([okResponse("not json"), okResponse(GOOD)], { maxAttempts: 1 });
+  assert.equal(bad.outcome.ok, false);
+  assert.equal(bad.calls.length, 1);
+  const many = await run([errorResponse(502), errorResponse(502), errorResponse(502)], { maxAttempts: 5 });
+  assert.equal(many.calls.length, 2);
+});
+
 test("네트워크 오류 → 1번 재시도 후 성공", async () => {
   const boom = () => Promise.reject(new TypeError("fetch failed"));
   const { outcome, calls } = await run([boom, okResponse(GOOD)]);

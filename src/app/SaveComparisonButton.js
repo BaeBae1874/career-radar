@@ -12,32 +12,40 @@ import styles from "./SaveJobButton.module.css";
  * - 저장 전 "비교 저장" → 저장 후 "저장됨" (삭제는 저장함에서)
  * - 같은 공고 조합(A/B/C 순서 무관)이 이미 저장돼 있으면 처음부터 "저장됨"
  * - 비로그인: /login?next=지금 경로 → 비교 선택은 sessionStorage에 있어 로그인 후 그대로 복원
+ * - "저장됨"은 확인했을 때의 로그인 세션에서만 유효: 로그아웃하면 바로 지우고, 다시 로그인하면 서버에 다시 묻는다
  */
+const NO_STATUS = { key: "", session: -1, saved: false };
+
 export default function SaveComparisonButton({ jobs, active = true }) {
   const router = useRouter();
-  const { auth } = useSavedJobs([]); // 화면 표시용 로그인 상태 (권한은 서버가 판단)
+  const { auth, session } = useSavedJobs([]); // 화면 표시용 로그인 상태 (권한은 서버가 판단)
   const key = comparisonKey((jobs ?? []).map((j) => j?.id));
-  // { key, saved } — 지금 조합에 대해 확인한 결과만 사용 (조합이 바뀌면 자동으로 무효)
-  const [status, setStatus] = useState({ key: "", saved: false });
+  const isMember = auth === "member";
+  // { key, session, saved } — 지금 조합·지금 로그인 세션에서 확인한 결과만 사용
+  const [status, setStatus] = useState(NO_STATUS);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const saved = status.key === key && status.saved;
+  const checked = isMember && status.key === key && status.session === session;
+  const saved = checked && status.saved;
 
-  // 저장 여부 확인: 비교 화면이 보이고, 로그인 상태이고, 아직 이 조합을 확인하지 않았을 때 한 번
+  // 로그아웃(비회원)이 되면 이전 사용자의 확인 결과를 메모리에서도 지운다
+  if (!isMember && status !== NO_STATUS) setStatus(NO_STATUS);
+
+  // 저장 여부 확인: 비교 화면이 보이고, 로그인 상태이고, 이 세션에서 아직 이 조합을 확인하지 않았을 때 한 번
   useEffect(() => {
-    if (!active || !key || auth !== "member" || status.key === key) return undefined;
+    if (!active || !key || !isMember || checked) return undefined;
     let cancelled = false;
     fetch(`/api/saved-comparisons?key=${encodeURIComponent(key)}`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
-        setStatus({ key, saved: Boolean(data.savedId) });
+        setStatus({ key, session, saved: Boolean(data.savedId) });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [active, key, auth, status.key]);
+  }, [active, key, isMember, checked, session]);
 
   useEffect(() => {
     if (!failed) return undefined;
@@ -60,6 +68,7 @@ export default function SaveComparisonButton({ jobs, active = true }) {
       setFailed(true);
       return;
     }
+    const sessionAtClick = session;
     setBusy(true);
     setFailed(false);
     try {
@@ -76,7 +85,7 @@ export default function SaveComparisonButton({ jobs, active = true }) {
         setFailed(true);
         return;
       }
-      setStatus({ key, saved: true });
+      setStatus({ key, session: sessionAtClick, saved: true });
     } catch {
       setFailed(true);
     } finally {

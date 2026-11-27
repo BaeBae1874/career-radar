@@ -3,7 +3,7 @@
  *
  * 모델: 무료 모델만 기본으로 사용 (유료 크레딧이 없어도 동작)
  * - OpenRouter `models` fallback 배열로 한 번에 요청 → 첫 모델이 rate limit·장애면 OpenRouter가 다음 모델로 넘김
- * - 마지막 순서는 `openrouter/free` (지금 쓸 수 있는 무료 모델로 자동 라우팅)
+ * - 순서: 실측으로 긴 공고도 시간 안에 답한 모델 → `openrouter/free`(지금 쓸 수 있는 무료 모델로 자동 라우팅) → 느린 모델
  * - OPENROUTER_MODELS 환경변수(쉼표 구분)로 목록을 바꿀 수 있다 (코드 수정 없이 모델 교체)
  *
  * 요청 횟수: 최대 2번 (첫 요청 + 조건에 맞을 때만 1번 재시도). 무한 재시도 없음
@@ -20,10 +20,11 @@
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 // 2026-11 OpenRouter 모델 목록(/api/v1/models)에서 확인한 무료 모델 (모두 response_format 지원)
+// 2026-11-27 실측: nemotron은 긴 공고 분석 약 27초에 성공, gemma는 45초 timeout → gemma를 마지막으로
 export const DEFAULT_FREE_MODELS = [
-  "google/gemma-4-26b-a4b-it:free",
   "nvidia/nemotron-3.5-super-vl:free",
-  "openrouter/free", // 무료 모델 라우터: 위 모델이 모두 막혔을 때 지금 가능한 무료 모델로
+  "openrouter/free", // 무료 모델 라우터: 지금 가능한 무료 모델로
+  "google/gemma-4-26b-a4b-it:free",
 ];
 const MAX_MODELS = 3; // models 배열은 짧게 (요청당 fallback 단계 수 제한)
 const MAX_ATTEMPTS = 2;
@@ -196,6 +197,7 @@ async function attemptOnce({ apiKey, models, messages, timeoutMs, jsonMode, fetc
  *        content를 결과로 바꾸는 함수. 파싱·형식 검증 실패면 failure를 돌려준다.
  * @param {number[]} opts.timeoutsMs 요청별 timeout (첫 요청, 재시도). 부족하면 마지막 값 사용
  * @param {string[]} [opts.models] 기본: getModelList()
+ * @param {number} [opts.maxAttempts] 최대 요청 횟수 (기본 2, 1이면 재시도 없음). 2를 넘길 수 없다
  * @param {typeof fetch} [opts.fetchImpl] 테스트용
  * @param {(ms: number) => Promise<void>} [opts.sleep] 테스트용
  * @returns {Promise<{ ok: true, value: any, model: string | null }
@@ -208,18 +210,20 @@ export async function requestStructured({
   tag,
   timeoutsMs,
   models = getModelList(),
+  maxAttempts = MAX_ATTEMPTS,
   fetchImpl = fetch,
   sleep = defaultSleep,
 }) {
   let list = models.slice(0, MAX_MODELS);
   let jsonMode = true;
   let lastReason = "failed";
+  const attempts = Math.min(Math.max(1, Math.floor(maxAttempts) || 1), MAX_ATTEMPTS);
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     const started = Date.now();
     const timeoutMs = timeoutsMs[Math.min(attempt - 1, timeoutsMs.length - 1)];
     const r = await attemptOnce({ apiKey, models: list, messages, timeoutMs, jsonMode, fetchImpl });
-    const base = { attempt: `${attempt}/${MAX_ATTEMPTS}`, models: list.length, ms: Date.now() - started };
+    const base = { attempt: `${attempt}/${attempts}`, models: list.length, ms: Date.now() - started };
 
     if (r.kind === "error") {
       const next = classifyFailure(r);
@@ -234,10 +238,10 @@ export async function requestStructured({
         retry_after_ms: r.retryAfterMs,
         ratelimit_remaining: r.rateLimitRemaining,
         message: r.message,
-        next: next.retry && attempt < MAX_ATTEMPTS ? "retry" : "stop",
+        next: next.retry && attempt < attempts ? "retry" : "stop",
       });
       lastReason = next.reason;
-      if (!next.retry || attempt >= MAX_ATTEMPTS) return { ok: false, reason: lastReason };
+      if (!next.retry || attempt >= attempts) return { ok: false, reason: lastReason };
       if (next.jsonMode === false) jsonMode = false;
       list = rotate(list, null);
       if (next.waitMs > 0) await sleep(next.waitMs);
